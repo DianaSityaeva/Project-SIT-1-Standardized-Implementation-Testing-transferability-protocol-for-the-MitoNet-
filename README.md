@@ -38,15 +38,15 @@ Prior literature also demonstrates that segmentation accuracy drops when transfe
 * **Objective:** Run pretrained **MitoNet v1** in zero-shot mode on raw unlabeled EM images so that every individual mitochondrion is segmented and assigned a unique integer ID, generating visual copies of the original images overlaid with colored masks and labels.
 * **Implementation Details:**
   * **Inference Engine:** Uses `empanada-dl` (`PanopticDeepLabEngine2D`) with official `MitoNet_v1` weights (Zenodo DOI: `10.5281/zenodo.6512226`), configurable semantic confidence (`0.5`) and contour/center thresholds (`0.3`), plus small-object filtering (`min_size`).
-  * **Instance Segmentation:** Produces 16-bit integer label matrices (`uint16 .tif`) in `data/predictions_raw/<organ>/` where `0` = background and `1, 2, 3, ..., N` = unique mitochondrial instance IDs.
+  * **Instance Label Matrices:** Saves 16-bit integer label matrices (`uint16 .tif`) to `data/predictions_raw/<organ>/` where `0` = background and `1, 2, 3, ..., N` = unique mitochondrial instance IDs.
   * **Overlay Rendering:** Uses `skimage.color.label2rgb` to overlay semi-transparent colored instance masks, membrane contours, and `#ID` text labels at each mitochondrion's centroid, saving ready-to-view outputs to `data/visualized_masks/<organ>/` under the original filenames.
 * **Key Literature:** Conrad & Narayan, *Cell Systems*, 2023 (*MitoNet* and `empanada` napari plugin); Cheng et al., *CVPR*, 2020 (*Panoptic-DeepLab*).
 
 ### Step 3. Interactive Side-by-Side Dataset Viewer (`app.py` via Streamlit)
 * **Objective:** Provide a visual interface where raw EM images of a tissue (e.g., kidney) appear on the left and the exact same images with segmented mitochondria appear on the right, allowing row-by-row image selection with instant per-image segmentation and morphometry metrics.
 * **Implementation Details:**
-  * **Interactive Image Registry:** Clicking any row in the tissue dataset table (`Kidney_01.tif`, `Kidney_02.tif`, etc.) updates the dual-pane viewer synchronously.
-  * **Dual-Pane Side-by-Side Viewer:**
+  * **Interactive Image Registry:** Clicking any row in the tissue dataset table (`Kidney_01.tif`, `Kidney_02.tif`, etc.) updates the viewer synchronously.
+  * **Dual-Pane Viewer:**
     * *Left Panel:* Raw unlabeled EM image (for inspecting cristae architecture, outer membranes, and fixation quality).
     * *Right Panel:* Identical image overlaid with colored *MitoNet* instance masks and `#ID` labels (with a toggle for **Manual Ground Truth** masks or **FP/FN Error Maps**).
   * **Instant Frame Metrics:** Displays mitochondrial count, total mitochondrial area fraction, `Pixel Dice`, `Object F1@0.50`, `AP@0.50:0.95`, and `Panoptic Quality (PQ)` directly below the image pair.
@@ -56,7 +56,7 @@ Prior literature also demonstrates that segmentation accuracy drops when transfe
 * **Objective:** Extract a comprehensive morphometric and ultrastructural feature table for every single numbered mitochondrion (`ID 1..N`) across all cells, scaled to physical units ($\text{nm}$ and $\text{nm}^2$).
 * **Implementation Details:**
   * Powered by `skimage.measure.regionprops_table` using both the instance mask and the original grayscale `intensity_image` scaled by `pixel_size_nm`. Border-touching objects (`skimage.segmentation.clear_border`) are flagged (`is_border`) and excluded from size calculations to prevent truncation bias (Conrad & Narayan, 2023, Fig. 5a).
-  * **Linear & Area Dimensions ($	ext{nm}$ / $	ext{nm}^2$):**
+  * **Linear & Area Dimensions ($\text{nm}$ / $\text{nm}^2$):**
     * `Mito_ID` & `Image_ID`
     * `Area_nm2` ($\text{pixels} \times \text{pixel\_size}^2$) & `Perimeter_nm` ($\text{pixels} \times \text{pixel\_size}$)
     * `Width_nm` (minor axis length) & `Length_nm` (major axis length)
@@ -167,7 +167,7 @@ This benchmark architecture, study design (`SIT-1`), and morphometric evaluation
   year         = {2026},
   publisher    = {GitHub},
   institution  = {Federal Research Center Institute of Cytology and Genetics SB RAS (ICG SB RAS)},
-  howpublished = {\url{https://github.com/<your-username>/Project-SIT-1-Standardized-Implementation-Testing-transferability-protocol-for-the-MitoNet}}
+  howpublished = {\url{https://github.com/DianaSityaeva/Project-SIT-1-Standardized-Implementation-Testing-transferability-protocol-for-the-MitoNet}}
 }
 ```
 
@@ -188,5 +188,3 @@ This benchmark architecture, study design (`SIT-1`), and morphometric evaluation
 11. **He, L., et al.** (2025). Unifying the Electron Microscopy Multiverse through a Large-scale Foundation Model. *bioRxiv*. `DOI: 10.1101/2025.04.13.648639`
 12. **Archit, A., et al.** (2025). Segment anything for microscopy (`micro-SAM`). *Nature Methods*, 22(3), 579–591.
 13. **Microscience Microscopy Congress** (2023). Automated Segmentation of Mitochondria in Virus-Infected Cells using Deep Learning Models. *MMC 2023*, Abstract 227. `DOI: 10.22443/rms.mmc2023.227`
-
-
