@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this benchmark architecture, dataset registry, or evaluation protocol, please cite it as below."
+title: "Project SIT-1 (Standardized Implementation & Testing): Comparative Analysis of MitoNet Transferability and Mitochondrial Morphometry Across Tissues and Organs"
+authors:
+  - family-names: "Sityaeva"
+    given-names: "Diana V."
+    affiliation: "Federal Research Center Institute of Cytology and Genetics SB RAS (ICG SB RAS)"
+date-released: 2026-11-30
+version: "1.0.0"
+license: "MIT"
+repository-code: "https://github.com<your-username>/Project-SIT-1-Standardized-Implementation-Testing-MitoNet"
+keywords:
+  - "electron microscopy"
+  - "mitochondria"
+  - "instance segmentation"
+  - "MitoNet"
+  - "morphometry"
+  - "benchmark"
