@@ -5,10 +5,10 @@ authors:
   - family-names: "Sityaeva"
     given-names: "Diana V."
     affiliation: "Federal Research Center Institute of Cytology and Genetics SB RAS (ICG SB RAS)"
-date-released: 2026-11-30
+date-released: 2026-12-01
 version: "1.0.0"
 license: "MIT"
-repository-code: "https://github.com<your-username>/Project-SIT-1-Standardized-Implementation-Testing-MitoNet"
+repository-code: "https://github.com"
 keywords:
   - "electron microscopy"
   - "mitochondria"
