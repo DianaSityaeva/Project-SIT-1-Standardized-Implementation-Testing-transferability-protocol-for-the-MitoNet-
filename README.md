@@ -1,6 +1,7 @@
-# Project SIT-1 (Standardized Implementation & Testing): Comparative Analysis of MitoNet Transferability & Mitochondrial Morphometry Across Tissues and Organs
+# Project-SIT-1-Standardized-Implementation-Testing-transferability-protocol-for-the-MitoNet
 
-**Project Lead & Concept Author:** Diana V. Sityaeva  
+**SIT-1 (Standardized Implementation & Testing):** Cross-organ MitoNet transferability & mitochondrial morphometry benchmark (*Comparative Analysis of MitoNet Transferability and Mitochondrial Morphometry Across Tissues and Organs*).  
+**Project Lead & Concept Author:** Diana V. Sityaeva (ICG SB RAS, 2026)  
 **Affiliation:** Federal Research Center Institute of Cytology and Genetics SB RAS (ICG SB RAS) — *Department of Mathematical Modeling and Bioinformatics; Department of Cell Biology*  
 **Program:** Bioinformatics Institute Annual Project (`SIT-1`)
 
@@ -11,71 +12,71 @@
 **MitoNet** (Conrad & Narayan, *Cell Systems*, 2023), built on the *Panoptic-DeepLab* architecture (Cheng et al., *CVPR*, 2020), is a generalist instance segmentation model pre-trained on **CEM1.5M** (~1.5 × 10⁶ unlabeled EM images) and trained on **CEM-MitoLab** (~21,860 2D patches containing ~135,000 labeled mitochondrial instances).
 
 However, both *CEM-MitoLab* and recent large-scale benchmarks (**MitoEM 2.0**; Liu et al., *bioRxiv*, Nov 2025) reveal critical structural biases and domain-shift challenges:
-* **Modality Skew:** In *CEM-MitoLab*, **75.6%** of training patches originate from FIB-SEM, whereas conventional TEM accounts for only **14.3%** and SBF-SEM for **5.2%**.
-* **Tissue Skew:** Training data is heavily concentrated in epithelium (20.4%), embryonic tissues (8.1%), and brain (7.7%), while visceral organs such as lung (4.3%), colon/intestine (3.0%), pancreas (1.4%), and bone (1.4%) represent tiny fractions.
+* **By EM Modality:** **75.6%** FIB-SEM vs. only **14.3%** conventional TEM and **5.2%** SBF-SEM.
+* **By Tissue / Organ:** Dominated by epithelium (20.4%), embryonic tissues (8.1%), and brain (7.7%), whereas lung (4.3%), colon/intestine (3.0%), pancreas (1.4%), and bone (1.4%) represent minor fractions.
 * **Semantic vs. Instance Accuracy Gap:** As demonstrated in **MitoEM 2.0**, zero-shot **MitoNet** achieves solid semantic voxel overlap (**76.0%** average Accuracy@50), yet its **instance-level accuracy drops sharply to 27.2%** across complex tissues (e.g., **35.4%** in kidney podocytes `ME2-Podo`, **35.0%** in pancreatic $\beta$-cells `ME2-Beta`, and **27.0%** in cerebellar mossy fibers `ME2-Mossy`) due to false merges of tightly packed mitochondria and fragmentation of elongated organelles.
 * **Need for Proofreading & Morphometric Validation:** In the original *MitoNet* study on mouse kidney and liver volumes (Conrad & Narayan, *Cell Systems*, 2023, Fig. 5), substantial manual cleanup operations (splitting merged instances, removing false positives, and filtering boundary objects) were required before extracting reliable biological morphometry (volume, surface area, cross-sectional radius, elongation, and flatness).
 
-**Core Hypothesis of `SIT-1`:** This repository implements a standardized, reproducible benchmarking and visualization pipeline to evaluate **zero-shot MitoNet transferability** across distinct tissues and organs (kidney, liver, heart, lung, skeletal muscle, etc.) and quantify **how unedited automated segmentation distorts biological morphometry (area, perimeter, width, shape, and cristae/matrix ultrastructure) compared to expert manual Ground Truth**.
+Prior literature also demonstrates that segmentation accuracy drops when transferring models to cells with altered ultrastructure (e.g., viral infection; *MMC 2023, abstract 227*) or complex morphologies with tight inter-mitochondrial contacts (Wei et al., *MitoEM, MICCAI*, 2020; Franco-Barranco et al., *IEEE TMI*, 2023). Therefore, this repository provides a standardized, reproducible benchmarking pipeline (`SIT-1`) to answer a critical biological question: **Can raw, unedited MitoNet segmentation masks be trusted for quantitative mitochondrial morphometry across distinct organs, or does automated inference introduce statistically significant distortions compared to manual Ground Truth?**
 
 ---
 
 ## 2. End-to-End Pipeline Architecture
 
 ### Step 1. Automated Dataset Retrieval, Standardization & Hardness Profiling (`src/empiar_loader.py`)
-* **Objective:** Automatically query and download raw, unlabeled 2D/3D electron microscopy (EM) datasets for specific organs and tissues from the **EMPIAR** archive while enforcing strict data-leakage controls and recording physical metadata.
+* **Objective:** Automatically query and download raw, unlabeled 2D/3D electron microscopy (EM) datasets for distinct organs and tissues (e.g., kidney, liver, heart, lung, skeletal muscle) from the **EMPIAR** archive while preventing data leakage and recording physical metadata.
 * **Implementation Details:**
-  * **EMPIAR REST API & FTP Loader:** Connects to `https://www.ebi.ac.uk/empiar/api/entry/EMPIAR-XXXXX/` to fetch raw image volumes/slices (`.tif`, `.mrc`) into `data/raw/<organ>/`.
-  * **Strict Data Leakage Filter:** Programmatically enforces `release_date > 2022-12-31` (strictly post-dating the *CEM-MitoLab* training corpus) and cross-checks entries against *CEM500K* (`EMPIAR-10592`).
-  * **Metadata Registry (`data/datasets_registry.csv`):** Logs dataset ID (DOI `10.6019/EMPIAR-XXXXX`), organ/tissue, cell type, organism, imaging modality (`TEM`, `FIB-SEM`, `SBF-SEM`, `ssSEM`), license (`CC-BY` / `CC0`), and **physical resolution (`pixel_size_nm` / voxel spacing)**.
-  * **Standardization & Instance Hardness Metrics:** Extracts representative 2D crops at comparable resolutions (5–16 nm/pixel), normalizes contrast (1–99th percentile / CLAHE), and computes quantitative dataset complexity metrics from **MitoEM 2.0**:
+  * **EMPIAR REST API & FTP Loader:** Connects to `https://www.ebi.ac.uk/empiar/api/entry/EMPIAR-XXXXX/` and FTP/HTTP servers to fetch raw image volumes/slices (`.tif`, `.mrc`) into `data/raw/<organ>/`.
+  * **Strict Data Leakage Filter:** Programmatically verifies `release_date > 2022-12-31` (strictly post-dating the *CEM-MitoLab* training corpus) and cross-checks entries against *CEM500K* (`EMPIAR-10592`).
+  * **Metadata Registry (`data/datasets_registry.csv`):** Logs dataset ID (DOI `10.6019/EMPIAR-XXXXX`), organ/tissue, cell type, organism, EM modality (`TEM`, `FIB-SEM`, `SBF-SEM`, `ssSEM`), license (`CC-BY` / `CC0`), and **physical resolution (`pixel_size_nm` / voxel spacing)**.
+  * **Standardization & Instance Hardness Metrics:** Extracts representative 2D slices/crops at comparable resolutions (5–16 nm/pixel), normalizes contrast (1–99th percentile / CLAHE), and computes quantitative dataset complexity metrics from **MitoEM 2.0**:
     * **Dilation Collision Index ($\text{DCI}$):** $\text{DCI}_i = \#\{j \neq i \mid \text{Dilate}(M_i, B_{r_d}) \cap M_j \neq \emptyset\}$ — quantifies mitochondrial crowding and boundary collision risk (predicting false merges).
     * **Erosion Fragility Index ($\text{EFI}$):** $\text{EFI}_i = N_{\text{components}}(\text{Erode}(M_i, B_{r_e}))$ — quantifies topological fragility of constricted or branched mitochondria (predicting split errors).
-* **Literature Grounding:** Iudin et al., *Nature Methods*, 2016 (EMPIAR archive standards); Conrad & Narayan, *eLife*, 2021, Fig. 1c (*CEM500K* tissue/organism taxonomy); Liu et al., *MitoEM 2.0*, *bioRxiv*, 2025 ($\text{DCI}$ & $\text{EFI}$ instance hardness framework); He et al., *bioRxiv*, 2025 (`doi:10.1101/2025.04.13.648639` — cross-organ EM classification across 11–12 tissue types).
+* **Key Literature:** Iudin et al., *Nature Methods*, 2016 (EMPIAR archive structure); Conrad & Narayan, *eLife*, 2021, Fig. 1c (*CEM500K* organism/tissue breakdown); Liu et al., *MitoEM 2.0*, *bioRxiv*, 2025 ($\text{DCI}$ & $\text{EFI}$ instance hardness framework); He et al., *bioRxiv*, 2025 (`doi:10.1101/2025.04.13.648639` — cross-organ EM classification across 11–12 tissue types).
 
-### Step 2. Batch Zero-Shot MitoNet Inference & Overlay Rendering (`src/inference_mitonet.py`)
+### Step 2. Batch Zero-Shot MitoNet Inference & Visual Mask Rendering (`src/inference_mitonet.py`)
 * **Objective:** Run pretrained **MitoNet v1** in zero-shot mode on raw unlabeled EM images so that every individual mitochondrion is segmented and assigned a unique integer ID, generating visual copies of the original images overlaid with colored masks and labels.
 * **Implementation Details:**
   * **Inference Engine:** Uses `empanada-dl` (`PanopticDeepLabEngine2D`) with official `MitoNet_v1` weights (Zenodo DOI: `10.5281/zenodo.6512226`), configurable semantic confidence (`0.5`) and contour/center thresholds (`0.3`), plus small-object filtering (`min_size`).
-  * **Instance Label Matrices:** Saves 16-bit integer masks (`uint16 .tif`) to `data/predictions_raw/<organ>/` where `0` = background and `1, 2, 3, ..., N` = unique mitochondrial instance IDs.
-  * **Visual Mask Rendering:** Uses `skimage.color.label2rgb` to overlay semi-transparent colored instance masks, outer membrane contours, and `#ID` text labels at each mitochondrion's centroid, saving ready-to-view images to `data/visualized_masks/<organ>/` under identical filenames.
-* **Literature Grounding:** Conrad & Narayan, *Cell Systems*, 2023 (*MitoNet* and `empanada` package); Cheng et al., *CVPR*, 2020 (*Panoptic-DeepLab* bottom-up instance grouping).
+  * **Instance Segmentation:** Produces 16-bit integer label matrices (`uint16 .tif`) in `data/predictions_raw/<organ>/` where `0` = background and `1, 2, 3, ..., N` = unique mitochondrial instance IDs.
+  * **Overlay Rendering:** Uses `skimage.color.label2rgb` to overlay semi-transparent colored instance masks, membrane contours, and `#ID` text labels at each mitochondrion's centroid, saving ready-to-view outputs to `data/visualized_masks/<organ>/` under the original filenames.
+* **Key Literature:** Conrad & Narayan, *Cell Systems*, 2023 (*MitoNet* and `empanada` napari plugin); Cheng et al., *CVPR*, 2020 (*Panoptic-DeepLab*).
 
 ### Step 3. Interactive Side-by-Side Dataset Viewer (`app.py` via Streamlit)
-* **Objective:** Provide an interactive browser interface where raw EM images of a selected tissue (e.g., kidney) appear on the left and the exact same images with segmented mitochondria appear on the right, allowing row-by-row image selection with instant per-image segmentation and morphometry metrics.
+* **Objective:** Provide a visual interface where raw EM images of a tissue (e.g., kidney) appear on the left and the exact same images with segmented mitochondria appear on the right, allowing row-by-row image selection with instant per-image segmentation and morphometry metrics.
 * **Implementation Details:**
-  * **Interactive Tissue Image Table:** Displays all images in the active organ dataset (`Kidney_01.tif`, `Kidney_02.tif`, etc.) with per-frame summary statistics. Clicking any row updates the dual-pane viewer synchronously.
+  * **Interactive Image Registry:** Clicking any row in the tissue dataset table (`Kidney_01.tif`, `Kidney_02.tif`, etc.) updates the dual-pane viewer synchronously.
   * **Dual-Pane Side-by-Side Viewer:**
-    * *Left Panel:* Raw unlabeled EM image (for inspecting cristae architecture, double outer membranes, and fixation artifacts).
-    * *Right Panel:* Identical image overlaid with colored *MitoNet* instance masks and `#ID` numbers, with a mode switcher to inspect **Manual Ground Truth** masks or **Error Maps (TP / False Merges / False Positives / False Negatives)**.
-  * **Instant Frame Metrics Card:** Displays mitochondrial count, total mitochondrial area fraction, `Pixel Dice`, `Object F1@0.50`, `AP@0.50:0.95`, and `Panoptic Quality (PQ)` immediately beneath the image pair.
-* **Literature Grounding:** Proofreading workflows from `empanada-napari` (Conrad & Narayan, 2023) and GT vs. Consensus visualization (*CEM-MitoLab*, Fig. 1b).
+    * *Left Panel:* Raw unlabeled EM image (for inspecting cristae architecture, outer membranes, and fixation quality).
+    * *Right Panel:* Identical image overlaid with colored *MitoNet* instance masks and `#ID` labels (with a toggle for **Manual Ground Truth** masks or **FP/FN Error Maps**).
+  * **Instant Frame Metrics:** Displays mitochondrial count, total mitochondrial area fraction, `Pixel Dice`, `Object F1@0.50`, `AP@0.50:0.95`, and `Panoptic Quality (PQ)` directly below the image pair.
+* **Key Literature:** Visual verification workflows from `napari` / `empanada` (Conrad & Narayan, 2023) and GT vs. Consensus comparison (*CEM-MitoLab*, Fig. 1b).
 
-### Step 4. Level 1 Analytics — Individual Mitochondrion Morphometry & Cristae Ultrastructure (`src/morphometry.py`)
+### Step 4. Level 1 Analytics — Individual Mitochondrion Feature Extraction & Cristae Ultrastructure (`src/morphometry.py`)
 * **Objective:** Extract a comprehensive morphometric and ultrastructural feature table for every single numbered mitochondrion (`ID 1..N`) across all cells, scaled to physical units ($\text{nm}$ and $\text{nm}^2$).
 * **Implementation Details:**
-  * Computed via `skimage.measure.regionprops_table` combining the instance label matrix with the original grayscale `intensity_image` and `pixel_size_nm`. Border-touching instances (`skimage.segmentation.clear_border`) are flagged (`is_border = True`) and excluded from size statistics to prevent truncation bias (following Conrad & Narayan, 2023, Fig. 5a).
-  * **Linear & Area Geometry (in $\text{nm}$ / $\text{nm}^2$):**
+  * Powered by `skimage.measure.regionprops_table` using both the instance mask and the original grayscale `intensity_image` scaled by `pixel_size_nm`. Border-touching objects (`skimage.segmentation.clear_border`) are flagged (`is_border`) and excluded from size calculations to prevent truncation bias (Conrad & Narayan, 2023, Fig. 5a).
+  * **Linear & Area Dimensions ($	ext{nm}$ / $	ext{nm}^2$):**
     * `Mito_ID` & `Image_ID`
     * `Area_nm2` ($\text{pixels} \times \text{pixel\_size}^2$) & `Perimeter_nm` ($\text{pixels} \times \text{pixel\_size}$)
-    * `Width_nm` (minor axis length — cross-sectional mitochondrial width) & `Length_nm` (major axis length)
+    * `Width_nm` (minor axis length) & `Length_nm` (major axis length)
   * **Shape & Topology Descriptors:**
-    * `Circularity` ($4\pi \cdot \text{Area} / \text{Perimeter}^2$), `Eccentricity` ($0\text{--}1$), `Aspect_Ratio` ($\text{Length} / \text{Width}$), and `Solidity` ($\text{Area} / \text{ConvexArea}$ — sensitive indicator of false merges between touching mitochondria).
-  * **Cristae & Matrix Ultrastructure Proxies (computed inside each instance mask):**
-    * `Matrix_Optical_Density`: Mean pixel intensity (`intensity_mean`), distinguishing dark condensed mitochondria from electron-lucent swollen mitochondria.
-    * `Cristae_Contrast_Index` & `Cristae_Packing_Proxy`: Intra-mitochondrial intensity standard deviation (`intensity_std`), GLCM texture contrast, and Sobel edge density capturing cristae membrane packing and contrast (with optional direct cristae segmentation via *MitoS*).
-* **Literature Grounding:** Fischer et al., *iScience*, 2020 (*MitoSegNet* feature set: area, perimeter, eccentricity, solidity); Jang et al., *Scientific Reports*, 2025 (automated TEM segmentation paired with automated mitochondrial morphology quantification); Conrad & Narayan, *Cell Systems*, 2023, Fig. 5e (cross-tissue morphometric distributions).
+    * `Circularity` ($4\pi \cdot \text{Area} / \text{Perimeter}^2$), `Eccentricity` ($0\text{--}1$), `Aspect_Ratio` ($\text{Length} / \text{Width}$), and `Solidity` ($\text{Area} / \text{ConvexArea}$ — sensitive indicator of false merges between adjacent mitochondria).
+  * **Cristae & Matrix Ultrastructure Proxies (within each instance mask):**
+    * `Matrix_Mean_Intensity`: Mean electron density (distinguishing condensed dark vs. swollen electron-lucent mitochondria).
+    * `Cristae_Density_Index` & `Cristae_Width_Proxy`: Intra-mitochondrial intensity standard deviation (`intensity_std`), GLCM texture contrast, and Sobel gradient magnitude capturing cristae packing and contrast (with optional direct cristae segmentation via *MitoS*).
+* **Key Literature:** Fischer et al., *iScience*, 2020 (*MitoSegNet* feature set: area, perimeter, eccentricity, solidity); Jang et al., *Scientific Reports*, 2025 (automated TEM segmentation paired with automated mitochondrial morphology quantification); Conrad & Narayan, *Cell Systems*, 2023, Fig. 5e.
 
 ### Step 5. Level 2 Analytics — Per-Image / Per-Cell Aggregation (`src/morphometry.py`)
 * **Objective:** Aggregate all segmented mitochondria belonging to a single image/cell into a second summary table where **1 row = 1 image/cell**.
 * **Implementation Details:**
   * Groups Level 1 features by `Image_ID` (`df.groupby("Image_ID")`).
-  * Outputs `Mito_Count`, `Mito_Density_per_um2`, `Mito_Area_Fraction (%)`, `Mean_Area_nm2 ± SD`, `Median_Area_nm2`, `Mean_Width_nm ± SD`, `Mean_Circularity ± SD`, `Mean_Solidity ± SD`, and `Mean_Cristae_Index ± SD`.
+  * Computes `Mito_Count`, `Mito_Density_per_um2`, `Mito_Area_Fraction (%)`, `Mean_Area_nm2 ± SD`, `Median_Area_nm2`, `Mean_Width_nm ± SD`, `Mean_Circularity ± SD`, `Mean_Solidity ± SD`, and `Mean_Cristae_Index ± SD`.
 
 ### Step 6. Level 3 Analytics — Whole-Tissue Summary & Manual GT vs. MitoNet Comparison (`src/evaluate.py`)
-* **Objective:** Pool all images of a given tissue/organ into a unified dataset, compute tissue-wide averages, and rigorously evaluate how unedited *MitoNet* predictions deviate from manual *Ground Truth* annotations.
+* **Objective:** Pool all images of a given tissue/organ into a unified dataset, compute tissue-wide averages, and quantify how unedited *MitoNet* predictions deviate from manual *Ground Truth* annotations.
 * **Implementation Details:**
-  * **Dual-Branch Evaluation:** Runs identical morphometric pipelines on **Manual Ground Truth** (proofread in `napari` / `CVAT` / `QuPath` per `docs/annotation_protocol.md`) and **Unedited Zero-Shot MitoNet** predictions.
+  * **Dual-Branch Evaluation:** Runs identical morphometric pipelines on **Manual Ground Truth** (`napari` / `CVAT` / `QuPath` per `docs/annotation_protocol.md`) and **Unedited Zero-Shot MitoNet** predictions.
   * **Instance & Semantic Segmentation Metrics:** Uses 1-to-1 Hungarian matching (`scipy.optimize.linear_sum_assignment` on IoU cost matrix, following Franco-Barranco et al., *IEEE TMI*, 2023 and *MitoEM 2.0*) to compute:
     * Semantic overlap: `Pixel Dice` and `Semantic IoU`.
     * Object-level accuracy: `Precision`, `Recall`, `F1@0.50`, `AP@0.50`, `AP@0.75`, `AP@0.50:0.95` (COCO standard), and `Panoptic Quality (PQ)`.
@@ -89,7 +90,7 @@ However, both *CEM-MitoLab* and recent large-scale benchmarks (**MitoEM 2.0**; L
 | **Shape (`Circularity` / `Solidity`)** | Reference GT | Raw MitoNet | Merge-induced distortion (`%`) | `p-value` |
 | **Cristae & Matrix Contrast** | Reference GT | Raw MitoNet | Boundary drift bias (`%`) | `p-value` |
 
-* **Literature Grounding:** Franco-Barranco et al., *IEEE TMI*, 2023 (matching-based instance evaluation via Hungarian algorithm); Liu et al., *MitoEM 2.0*, *bioRxiv*, 2025 (zero-shot vs. fine-tuned *MitoNet* semantic/instance accuracy gap and $\text{DCI}/\text{EFI}$ correlation); Wei et al., *MICCAI*, 2020 (*MitoEM*); Conrad & Narayan, *Cell Systems*, 2023, Fig. 5c (quantifying cleanup operation fractions across kidney and liver).
+* **Key Literature:** Wei et al., *MICCAI*, 2020 (*MitoEM* AP adaptation and tight-contact failure analysis); Franco-Barranco et al., *IEEE TMI*, 2023 (instance segmentation benchmarking schemes); Liu et al., *MitoEM 2.0*, *bioRxiv*, 2025; Lucchi et al., *IEEE TMI*, 2012.
 
 ### Step 7. Ready-to-Use Processed Dataset Export (`src/exporter.py`)
 * **Objective:** Enable one-click download of the complete processed dataset containing all original images overlaid with segmentation masks alongside a unified multi-level morphometry and quality report.
@@ -107,7 +108,7 @@ However, both *CEM-MitoLab* and recent large-scale benchmarks (**MitoEM 2.0**; L
 ## 3. Repository Structure
 
 ```text
-Project-SIT-1-Standardized-Implementation-Testing-MitoNet/
+Project-SIT-1-Standardized-Implementation-Testing-transferability-protocol-for-the-MitoNet/
 ├── .gitignore
 ├── README.md
 ├── CITATION.cff
@@ -166,7 +167,7 @@ This benchmark architecture, study design (`SIT-1`), and morphometric evaluation
   year         = {2026},
   publisher    = {GitHub},
   institution  = {Federal Research Center Institute of Cytology and Genetics SB RAS (ICG SB RAS)},
-  howpublished = {\url{https://github.com/<your-username>/Project-SIT-1-Standardized-Implementation-Testing-MitoNet}}
+  howpublished = {\url{https://github.com/<your-username>/Project-SIT-1-Standardized-Implementation-Testing-transferability-protocol-for-the-MitoNet}}
 }
 ```
 
@@ -187,4 +188,5 @@ This benchmark architecture, study design (`SIT-1`), and morphometric evaluation
 11. **He, L., et al.** (2025). Unifying the Electron Microscopy Multiverse through a Large-scale Foundation Model. *bioRxiv*. `DOI: 10.1101/2025.04.13.648639`
 12. **Archit, A., et al.** (2025). Segment anything for microscopy (`micro-SAM`). *Nature Methods*, 22(3), 579–591.
 13. **Microscience Microscopy Congress** (2023). Automated Segmentation of Mitochondria in Virus-Infected Cells using Deep Learning Models. *MMC 2023*, Abstract 227. `DOI: 10.22443/rms.mmc2023.227`
+
 
